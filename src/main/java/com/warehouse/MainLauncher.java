@@ -1,5 +1,6 @@
 package com.warehouse;
 
+import com.warehouse.ui.ExternalOrderService;
 import com.warehouse.ui.MonitoringUI;
 import jade.core.Profile;
 import jade.core.ProfileImpl;
@@ -8,7 +9,6 @@ import jade.wrapper.AgentContainer;
 import jade.wrapper.AgentController;
 import jade.wrapper.StaleProxyException;
 import javafx.application.Application;
-import javafx.application.Platform;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -18,6 +18,10 @@ public class MainLauncher {
 
     public static void main(String[] args) {
         logger.info("Starting Warehouse Multi-Agent Scheduling System");
+
+        // Start external order HTTP service (port 8888)
+        ExternalOrderService.getInstance().startHttpListener();
+        logger.info("External order service started on port 8888");
 
         // Start JADE platform in a separate thread
         Thread jadeThread = new Thread(() -> {

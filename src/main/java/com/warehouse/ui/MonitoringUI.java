@@ -4,12 +4,13 @@ import com.warehouse.model.*;
 import javafx.animation.AnimationTimer;
 import javafx.application.Application;
 import javafx.application.Platform;
+import javafx.collections.FXCollections;
 import javafx.geometry.Insets;
+import javafx.geometry.Pos;
 import javafx.scene.Scene;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
-import javafx.scene.control.Label;
-import javafx.scene.control.ScrollPane;
+import javafx.scene.control.*;
 import javafx.scene.layout.*;
 import javafx.scene.paint.Color;
 import javafx.scene.text.Font;
@@ -43,17 +44,24 @@ public class MonitoringUI extends Application {
         canvasContainer.setStyle("-fx-border-color: #333; -fx-border-width: 2;");
         root.setCenter(canvasContainer);
 
-        // Right panel: robot info
+        // Right panel: robot info + task input form
+        VBox rightPanel = new VBox(10);
+        rightPanel.setPrefWidth(300);
+
         robotInfoPanel = new VBox(5);
         robotInfoPanel.setPadding(new Insets(10));
-        robotInfoPanel.setPrefWidth(280);
         Label robotTitle = new Label("机器人状态");
         robotTitle.setFont(Font.font("System", FontWeight.BOLD, 14));
         robotInfoPanel.getChildren().add(robotTitle);
+
         ScrollPane robotScroll = new ScrollPane(robotInfoPanel);
         robotScroll.setFitToWidth(true);
-        robotScroll.setPrefWidth(300);
-        root.setRight(robotScroll);
+        robotScroll.setPrefHeight(300);
+
+        VBox taskInputForm = createTaskInputForm();
+
+        rightPanel.getChildren().addAll(robotScroll, taskInputForm);
+        root.setRight(rightPanel);
 
         // Bottom panel: task info
         taskInfoPanel = new VBox(3);
@@ -63,18 +71,13 @@ public class MonitoringUI extends Application {
         taskInfoPanel.getChildren().add(taskTitle);
         ScrollPane taskScroll = new ScrollPane(taskInfoPanel);
         taskScroll.setFitToWidth(true);
-        taskScroll.setPrefHeight(150);
+        taskScroll.setPrefHeight(160);
         root.setBottom(taskScroll);
 
-        // Status bar
-        statusLabel = new Label("系统运行中...");
-        statusLabel.setFont(Font.font("System", FontWeight.NORMAL, 12));
-        HBox statusBar = new HBox(statusLabel);
-        statusBar.setPadding(new Insets(5));
-        statusBar.setStyle("-fx-background-color: #f0f0f0;");
+        // Top bar
         root.setTop(createTopBar());
 
-        Scene scene = new Scene(root, 1200, 750);
+        Scene scene = new Scene(root, 1280, 800);
         primaryStage.setTitle("仓库多智能体调度系统 - 实时监控");
         primaryStage.setScene(scene);
         primaryStage.setOnCloseRequest(e -> {
@@ -83,13 +86,12 @@ public class MonitoringUI extends Application {
         });
         primaryStage.show();
 
-        // Animation timer for continuous rendering
         AnimationTimer timer = new AnimationTimer() {
             private long lastUpdate = 0;
 
             @Override
             public void handle(long now) {
-                if (now - lastUpdate >= 100_000_000L) { // 10 FPS
+                if (now - lastUpdate >= 100_000_000L) {
                     render();
                     updateInfoPanels();
                     lastUpdate = now;
@@ -97,6 +99,153 @@ public class MonitoringUI extends Application {
             }
         };
         timer.start();
+    }
+
+    private VBox createTaskInputForm() {
+        VBox form = new VBox(8);
+        form.setPadding(new Insets(10));
+        form.setStyle("-fx-border-color: #999; -fx-border-width: 1; -fx-background-color: #f9f9f9;");
+
+        Label formTitle = new Label("手动录入任务");
+        formTitle.setFont(Font.font("System", FontWeight.BOLD, 13));
+
+        // Task type
+        HBox typeRow = new HBox(5);
+        typeRow.setAlignment(Pos.CENTER_LEFT);
+        Label typeLabel = new Label("类型:");
+        typeLabel.setPrefWidth(50);
+        ComboBox<String> typeCombo = new ComboBox<>(
+                FXCollections.observableArrayList("拣货 (PICKING)", "上架 (SHELVING)"));
+        typeCombo.setValue("拣货 (PICKING)");
+        typeCombo.setPrefWidth(150);
+        typeRow.getChildren().addAll(typeLabel, typeCombo);
+
+        // Priority
+        HBox priorityRow = new HBox(5);
+        priorityRow.setAlignment(Pos.CENTER_LEFT);
+        Label priorityLabel = new Label("优先级:");
+        priorityLabel.setPrefWidth(50);
+        ComboBox<String> priorityCombo = new ComboBox<>(
+                FXCollections.observableArrayList("紧急", "高", "普通", "低"));
+        priorityCombo.setValue("普通");
+        priorityCombo.setPrefWidth(150);
+        priorityRow.getChildren().addAll(priorityLabel, priorityCombo);
+
+        // Pickup position
+        HBox pickupRow = new HBox(5);
+        pickupRow.setAlignment(Pos.CENTER_LEFT);
+        Label pickupLabel = new Label("起点:");
+        pickupLabel.setPrefWidth(50);
+        Spinner<Integer> pickupX = new Spinner<>(0, 19, 0);
+        pickupX.setPrefWidth(70);
+        pickupX.setEditable(true);
+        Label commaLabel1 = new Label(",");
+        Spinner<Integer> pickupY = new Spinner<>(0, 14, 1);
+        pickupY.setPrefWidth(70);
+        pickupY.setEditable(true);
+        pickupRow.getChildren().addAll(pickupLabel, pickupX, commaLabel1, pickupY);
+
+        // Delivery position
+        HBox deliveryRow = new HBox(5);
+        deliveryRow.setAlignment(Pos.CENTER_LEFT);
+        Label deliveryLabel = new Label("终点:");
+        deliveryLabel.setPrefWidth(50);
+        Spinner<Integer> deliveryX = new Spinner<>(0, 19, 19);
+        deliveryX.setPrefWidth(70);
+        deliveryX.setEditable(true);
+        Label commaLabel2 = new Label(",");
+        Spinner<Integer> deliveryY = new Spinner<>(0, 14, 1);
+        deliveryY.setPrefWidth(70);
+        deliveryY.setEditable(true);
+        deliveryRow.getChildren().addAll(deliveryLabel, deliveryX, commaLabel2, deliveryY);
+
+        // Submit button
+        Button submitBtn = new Button("提交任务");
+        submitBtn.setStyle("-fx-background-color: #4CAF50; -fx-text-fill: white; -fx-font-weight: bold;");
+        submitBtn.setPrefWidth(200);
+
+        Label resultLabel = new Label("");
+        resultLabel.setFont(Font.font("System", 11));
+
+        submitBtn.setOnAction(e -> {
+            TaskType type = typeCombo.getValue().contains("PICKING") ? TaskType.PICKING : TaskType.SHELVING;
+            TaskPriority priority = switch (priorityCombo.getValue()) {
+                case "紧急" -> TaskPriority.URGENT;
+                case "高" -> TaskPriority.HIGH;
+                case "低" -> TaskPriority.LOW;
+                default -> TaskPriority.NORMAL;
+            };
+
+            Position pickup = new Position(pickupX.getValue(), pickupY.getValue());
+            Position delivery = new Position(deliveryX.getValue(), deliveryY.getValue());
+
+            // Validate positions are walkable
+            WarehouseMap map = state.getMap();
+            if (!map.isWalkable(pickup.getX(), pickup.getY())) {
+                resultLabel.setText("起点位置不可通行!");
+                resultLabel.setTextFill(Color.RED);
+                return;
+            }
+            if (!map.isWalkable(delivery.getX(), delivery.getY())) {
+                resultLabel.setText("终点位置不可通行!");
+                resultLabel.setTextFill(Color.RED);
+                return;
+            }
+
+            WarehouseTask task = new WarehouseTask(type, pickup, delivery, priority);
+            state.addTask(task);
+            // Notify via external order mechanism
+            ExternalOrderService.getInstance().submitTask(task);
+
+            resultLabel.setText("任务#" + task.getId() + " 已提交 [" + priority.getLabel() + "]");
+            resultLabel.setTextFill(Color.GREEN);
+        });
+
+        // Quick-add buttons for common operations
+        Label quickLabel = new Label("快捷操作:");
+        quickLabel.setFont(Font.font("System", FontWeight.BOLD, 11));
+
+        HBox quickBtns = new HBox(5);
+        Button urgentPickBtn = new Button("紧急拣货");
+        urgentPickBtn.setStyle("-fx-background-color: #f44336; -fx-text-fill: white; -fx-font-size: 10;");
+        urgentPickBtn.setOnAction(e -> {
+            WarehouseMap map = state.getMap();
+            List<Position> shelves = map.getShelfPositions();
+            List<Position> deliveries = map.getDeliveryPoints();
+            Position shelf = shelves.get((int) (Math.random() * shelves.size()));
+            Position shelfAccess = map.getAdjacentWalkable(shelf);
+            Position delivery = deliveries.get((int) (Math.random() * deliveries.size()));
+            WarehouseTask task = new WarehouseTask(TaskType.PICKING, shelfAccess, delivery, TaskPriority.URGENT);
+            state.addTask(task);
+            ExternalOrderService.getInstance().submitTask(task);
+            resultLabel.setText("紧急拣货#" + task.getId() + " 已提交");
+            resultLabel.setTextFill(Color.ORANGERED);
+        });
+
+        Button batchBtn = new Button("批量3单");
+        batchBtn.setStyle("-fx-background-color: #2196F3; -fx-text-fill: white; -fx-font-size: 10;");
+        batchBtn.setOnAction(e -> {
+            WarehouseMap map = state.getMap();
+            List<Position> shelves = map.getShelfPositions();
+            List<Position> deliveries = map.getDeliveryPoints();
+            int count = 0;
+            for (int i = 0; i < 3; i++) {
+                Position shelf = shelves.get((int) (Math.random() * shelves.size()));
+                Position shelfAccess = map.getAdjacentWalkable(shelf);
+                Position delivery = deliveries.get((int) (Math.random() * deliveries.size()));
+                WarehouseTask task = new WarehouseTask(TaskType.PICKING, shelfAccess, delivery, TaskPriority.HIGH);
+                state.addTask(task);
+                ExternalOrderService.getInstance().submitTask(task);
+                count++;
+            }
+            resultLabel.setText("已批量提交 " + count + " 个高优先级任务");
+            resultLabel.setTextFill(Color.BLUE);
+        });
+        quickBtns.getChildren().addAll(urgentPickBtn, batchBtn);
+
+        form.getChildren().addAll(formTitle, typeRow, priorityRow, pickupRow, deliveryRow,
+                submitBtn, resultLabel, new Separator(), quickLabel, quickBtns);
+        return form;
     }
 
     private HBox createTopBar() {
@@ -144,18 +293,15 @@ public class MonitoringUI extends Application {
         GraphicsContext gc = mapCanvas.getGraphicsContext2D();
         WarehouseMap map = state.getMap();
 
-        // Clear canvas
         gc.setFill(Color.web("#f8f8f8"));
         gc.fillRect(0, 0, mapCanvas.getWidth(), mapCanvas.getHeight());
 
-        // Draw grid cells
         for (int x = 0; x < map.getWidth(); x++) {
             for (int y = 0; y < map.getHeight(); y++) {
                 drawCell(gc, x, y, map.getCell(x, y));
             }
         }
 
-        // Draw grid lines
         gc.setStroke(Color.LIGHTGRAY);
         gc.setLineWidth(0.5);
         for (int x = 0; x <= map.getWidth(); x++) {
@@ -165,7 +311,6 @@ public class MonitoringUI extends Application {
             gc.strokeLine(0, y * CELL_SIZE, map.getWidth() * CELL_SIZE, y * CELL_SIZE);
         }
 
-        // Draw robots
         Collection<RobotInfo> robots = state.getAllRobots();
         for (RobotInfo robot : robots) {
             drawRobot(gc, robot);
@@ -189,7 +334,6 @@ public class MonitoringUI extends Application {
         gc.setFill(color);
         gc.fillRect(px, py, size, size);
 
-        // Draw symbols
         gc.setFill(Color.BLACK);
         gc.setFont(Font.font("System", 10));
         if (type == CellType.CHARGING_STATION) {
@@ -211,7 +355,6 @@ public class MonitoringUI extends Application {
         double py = pos.getY() * CELL_SIZE + PADDING + 4;
         double size = CELL_SIZE - 2 * PADDING - 8;
 
-        // Robot color based on status
         Color robotColor = switch (robot.getStatus()) {
             case IDLE -> Color.DODGERBLUE;
             case MOVING -> Color.RED;
@@ -223,13 +366,11 @@ public class MonitoringUI extends Application {
         gc.setFill(robotColor);
         gc.fillOval(px, py, size, size);
 
-        // Robot ID
         gc.setFill(Color.WHITE);
         gc.setFont(Font.font("System", FontWeight.BOLD, 10));
         String id = robot.getId().replace("robot", "R");
         gc.fillText(id, px + 4, py + size / 2 + 4);
 
-        // Battery indicator bar
         double barX = pos.getX() * CELL_SIZE + PADDING;
         double barY = pos.getY() * CELL_SIZE + CELL_SIZE - PADDING - 4;
         double barWidth = (CELL_SIZE - 2 * PADDING) * (robot.getBattery() / 100.0);
@@ -240,7 +381,6 @@ public class MonitoringUI extends Application {
 
     private void updateInfoPanels() {
         Platform.runLater(() -> {
-            // Update robot panel
             robotInfoPanel.getChildren().clear();
             Label robotTitle = new Label("机器人状态");
             robotTitle.setFont(Font.font("System", FontWeight.BOLD, 14));
@@ -271,7 +411,6 @@ public class MonitoringUI extends Application {
                 robotInfoPanel.getChildren().add(card);
             }
 
-            // Update task panel
             taskInfoPanel.getChildren().clear();
             Label taskTitle = new Label("任务队列 (最近10条)");
             taskTitle.setFont(Font.font("System", FontWeight.BOLD, 14));
@@ -281,9 +420,10 @@ public class MonitoringUI extends Application {
             int start = Math.max(0, tasks.size() - 10);
             for (int i = tasks.size() - 1; i >= start; i--) {
                 WarehouseTask task = tasks.get(i);
-                String taskText = String.format("任务#%d [%s] %s → %s  状态: %s",
+                String taskText = String.format("任务#%d [%s|%s] %s → %s  状态: %s",
                         task.getId(),
                         task.getType() == TaskType.PICKING ? "拣货" : "上架",
+                        task.getPriority().getLabel(),
                         task.getPickupPosition(), task.getDeliveryPosition(),
                         translateTaskStatus(task.getStatus()));
                 if (task.getAssignedRobotId() != null) {
@@ -292,16 +432,23 @@ public class MonitoringUI extends Application {
                 Label taskLabel = new Label(taskText);
                 taskLabel.setFont(Font.font("System", 11));
                 taskLabel.setTextFill(getTaskColor(task.getStatus()));
+
+                // Highlight by priority
+                if (task.getPriority() == TaskPriority.URGENT) {
+                    taskLabel.setStyle("-fx-font-weight: bold;");
+                }
                 taskInfoPanel.getChildren().add(taskLabel);
             }
 
-            // Status bar update
             long activeRobots = state.getAllRobots().stream()
                     .filter(r -> r.getStatus() != RobotStatus.IDLE).count();
             long completedTasks = tasks.stream()
                     .filter(t -> t.getStatus() == TaskStatus.COMPLETED).count();
-            statusLabel.setText(String.format("机器人: %d台 | 活跃: %d台 | 已完成任务: %d",
-                    state.getAllRobots().size(), activeRobots, completedTasks));
+            long urgentPending = tasks.stream()
+                    .filter(t -> t.getStatus() == TaskStatus.PENDING && t.getPriority() == TaskPriority.URGENT).count();
+            String statusText = String.format("机器人: %d台 | 活跃: %d台 | 已完成: %d | 紧急待处理: %d",
+                    state.getAllRobots().size(), activeRobots, completedTasks, urgentPending);
+            statusLabel.setText(statusText);
         });
     }
 
